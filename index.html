@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成語拼湊大挑戰 - 教學互動遊戲</title>
+    <style>
+        :root {
+            --primary: #4CAF50;
+            --secondary: #FFC107;
+            --bg: #F9FBE7;
+            --text: #333;
+            --white: #FFFFFF;
+        }
+
+        body {
+            font-family: 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-box {
+            width: 95%;
+            max-width: 500px;
+            background: var(--white);
+            padding: 30px 20px;
+            border-radius: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+            position: relative;
+        }
+
+        h1 { color: var(--primary); font-size: 1.8rem; margin-top: 0; }
+
+        /* 進度條 */
+        .progress-container {
+            width: 100%;
+            height: 10px;
+            background: #E0E0E0;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        #progress-bar {
+            width: 0%;
+            height: 100%;
+            background: var(--primary);
+            border-radius: 5px;
+            transition: width 0.3s;
+        }
+
+        /* 答案空格 */
+        .slots {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin: 30px 0;
+        }
+        .slot {
+            width: 60px;
+            height: 60px;
+            border: 3px solid #DDD;
+            border-radius: 12px;
+            font-size: 2rem;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #FAFAFA;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .slot.active { border-color: var(--primary); background: #E8F5E9; }
+
+        /* 選項按鈕 */
+        .options {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .char-btn {
+            width: 65px;
+            height: 65px;
+            background: var(--white);
+            border: 2px solid var(--primary);
+            border-radius: 15px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 5px 0 var(--primary);
+            transition: all 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .char-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--primary); }
+        .char-btn.hidden { opacity: 0; pointer-events: none; }
+
+        /* 回饋訊息 */
+        #message {
+            height: 30px;
+            margin-top: 20px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .success-overlay {
+            color: var(--primary);
+            animation: bounce 0.5s infinite alternate;
+        }
+
+        @keyframes bounce { from { transform: scale(1); } to { transform: scale(1.1); } }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <div class="progress-container"><div id="progress-bar"></div></div>
+    <h1 id="title">🧩 成語拼拼樂</h1>
+    <div id="status">第 <span id="current-step">1</span> / 15 題</div>
+
+    <div class="slots" id="slots">
+        <div class="slot" onclick="clearSlot(0)"></div>
+        <div class="slot" onclick="clearSlot(1)"></div>
+        <div class="slot" onclick="clearSlot(2)"></div>
+        <div class="slot" onclick="clearSlot(3)"></div>
+    </div>
+
+    <div class="options" id="options"></div>
+
+    <div id="message"></div>
+</div>
+
+<script>
+    const allIdioms = ["事與願違", "開誠布公", "焦頭爛額", "津津有味", "價值連城", "披星戴月", "千鈞一髮", "不學無術", "惱羞成怒", "班門弄斧", "千篇一律", "有目共睹", "張口結舌", "門庭若市", "咫尺天涯"];
+    let currentIndex = 0;
+    let currentAnswer = ["", "", "", ""];
+    let targetIdiom = "";
+
+    function initGame() {
+        if (currentIndex >= allIdioms.length) {
+            showEndGame();
+            return;
+        }
+
+        targetIdiom = allIdioms[currentIndex];
+        currentAnswer = ["", "", "", ""];
+        document.getElementById('current-step').innerText = currentIndex + 1;
+        document.getElementById('progress-bar').style.width = `${(currentIndex / allIdioms.length) * 100}%`;
+        document.getElementById('message').innerHTML = "";
+        
+        updateSlots();
+        renderOptions();
+    }
+
+    function renderOptions() {
+        const optionsArea = document.getElementById('options');
+        optionsArea.innerHTML = "";
+        
+        // 亂序排列文字
+        const shuffled = targetIdiom.split('').sort(() => Math.random() - 0.5);
+        
+        shuffled.forEach((char, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'char-btn';
+            btn.innerText = char;
+            btn.onclick = () => fillSlot(char, btn);
+            optionsArea.appendChild(btn);
+        });
+    }
+
+    function fillSlot(char, btn) {
+        const emptyIndex = currentAnswer.indexOf("");
+        if (emptyIndex !== -1) {
+            currentAnswer[emptyIndex] = char;
+            btn.classList.add('hidden');
+            updateSlots();
+            
+            if (currentAnswer.indexOf("") === -1) {
+                checkAnswer();
+            }
+        }
+    }
+
+    function clearSlot(idx) {
+        const char = currentAnswer[idx];
+        if (char !== "") {
+            currentAnswer[idx] = "";
+            // 找回被隱藏的按鈕並顯示
+            const buttons = document.querySelectorAll('.char-btn');
+            for (let btn of buttons) {
+                if (btn.innerText === char && btn.classList.contains('hidden')) {
+                    btn.classList.remove('hidden');
+                    break;
+                }
+            }
+            updateSlots();
+        }
+    }
+
+    function updateSlots() {
+        const slots = document.querySelectorAll('.slot');
+        currentAnswer.forEach((char, i) => {
+            slots[i].innerText = char;
+            slots[i].classList.toggle('active', i === currentAnswer.indexOf(""));
+        });
+    }
+
+    function checkAnswer() {
+        const userWord = currentAnswer.join('');
+        const msg = document.getElementById('message');
+        
+        if (userWord === targetIdiom) {
+            msg.innerHTML = "<span class='success-overlay'>✨ 非常正確！太棒了 ✨</span>";
+            setTimeout(() => {
+                currentIndex++;
+                initGame();
+            }, 1200);
+        } else {
+            msg.innerHTML = "<span style='color: #F44336;'>❌ 順序不太對，再試一次！</span>";
+            setTimeout(() => {
+                resetCurrentLevel();
+            }, 1000);
+        }
+    }
+
+    function resetCurrentLevel() {
+        currentAnswer = ["", "", "", ""];
+        document.getElementById('message').innerText = "";
+        updateSlots();
+        const btns = document.querySelectorAll('.char-btn');
+        btns.forEach(b => b.classList.remove('hidden'));
+    }
+
+    function showEndGame() {
+        document.getElementById('game-box').innerHTML = `
+            <div style="font-size: 5rem;">🎊</div>
+            <h1 style="color: var(--primary)">大功告成！</h1>
+            <p>你已經精通了這 15 個成語！</p>
+            <button onclick="location.reload()" style="padding: 10px 30px; border-radius: 50px; background: var(--primary); color: white; border: none; cursor: pointer; font-size: 1.2rem;">重新挑戰</button>
+        `;
+    }
+
+    initGame();
+</script>
+
+</body>
+</html>
